@@ -22,6 +22,71 @@ export const kpiSchema = z.object({
   notes: z.string().optional(),
 });
 
+export const coBenefitCategoryEnum = z.enum([
+  "Health",
+  "Biodiversity",
+  "Water quality",
+  "Mobility",
+  "Equity",
+  "Economic value",
+  "Public realm",
+  "Institutional capacity",
+  "Other"
+]);
+
+export const evidenceTierEnum = z.enum([
+  "Evidence",
+  "Modelled",
+  "Assumption",
+  "Needs validation"
+]);
+
+export const confidenceEnum = z.enum(["High", "Medium", "Low"]);
+
+export const timeHorizonEnum = z.enum(["0-2y", "3-7y", "8-12y", "ongoing"]);
+
+export const kpiOrProxySchema = z.object({
+  name: z.string(),
+  valueRange: z.string(),
+  unit: z.string(),
+}).nullable();
+
+export const coBenefitCardSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  category: coBenefitCategoryEnum,
+  description: z.string(),
+  whoBenefits: z.array(z.string()),
+  where: z.array(z.string()),
+  kpiOrProxy: kpiOrProxySchema.optional(),
+  confidence: confidenceEnum,
+  evidenceTier: evidenceTierEnum,
+  dependencies: z.array(z.string()).optional(),
+  included: z.boolean().default(true),
+  userNotes: z.string().default(""),
+});
+
+export const signalCardSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  description: z.string(),
+  whyItMatters: z.string(),
+  triggeredBy: z.array(z.string()),
+  ownerCandidates: z.array(z.string()),
+  timeHorizon: timeHorizonEnum,
+  riskIfMissing: z.string(),
+  confidence: confidenceEnum,
+  included: z.boolean().default(true),
+  userNotes: z.string().default(""),
+});
+
+export const downstreamSignalsSchema = z.object({
+  om: z.array(signalCardSchema),
+  businessModel: z.array(signalCardSchema),
+  mrv: z.array(signalCardSchema),
+  implementors: z.array(signalCardSchema),
+});
+
 export const blockSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -61,6 +126,8 @@ export const metaSchema = z.object({
 export const narrativeResponseSchema = z.object({
   meta: metaSchema,
   blocks: z.array(blockSchema),
+  coBenefits: z.array(coBenefitCardSchema).optional(),
+  downstreamSignals: downstreamSignalsSchema.optional(),
 });
 
 export const prioritizationWeightsSchema = z.object({
@@ -78,6 +145,14 @@ export type Meta = z.infer<typeof metaSchema>;
 export type NarrativeResponse = z.infer<typeof narrativeResponseSchema>;
 export type PrioritizationWeights = z.infer<typeof prioritizationWeightsSchema>;
 export type LensType = "neutral" | "climate" | "social" | "financial" | "institutional";
+export type CoBenefitCategory = z.infer<typeof coBenefitCategoryEnum>;
+export type EvidenceTier = z.infer<typeof evidenceTierEnum>;
+export type Confidence = z.infer<typeof confidenceEnum>;
+export type TimeHorizon = z.infer<typeof timeHorizonEnum>;
+export type KpiOrProxy = z.infer<typeof kpiOrProxySchema>;
+export type CoBenefitCard = z.infer<typeof coBenefitCardSchema>;
+export type SignalCard = z.infer<typeof signalCardSchema>;
+export type DownstreamSignals = z.infer<typeof downstreamSignalsSchema>;
 
 export interface WizardState {
   currentStep: number;

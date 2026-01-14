@@ -2,7 +2,14 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import OpenAI from "openai";
-import { narrativeResponseSchema, blockSchema, prioritizationWeightsSchema } from "@shared/schema";
+import { 
+  narrativeResponseSchema, 
+  blockSchema, 
+  prioritizationWeightsSchema,
+  coBenefitCardSchema,
+  signalCardSchema,
+  downstreamSignalsSchema
+} from "@shared/schema";
 import { z } from "zod";
 
 const baseGenerationRequestSchema = z.object({
@@ -107,16 +114,55 @@ Your output MUST be valid JSON matching this exact schema:
       "editable": true,
       "included": true
     }
-  ]
+  ],
+  "coBenefits": [
+    {
+      "id": "cb_001",
+      "title": "Heat health risk reduction",
+      "category": "Health|Biodiversity|Water quality|Mobility|Equity|Economic value|Public realm|Institutional capacity|Other",
+      "description": "1-3 sentences, plain language",
+      "whoBenefits": ["Elderly residents", "Outdoor workers"],
+      "where": ["Project A", "Site Cluster B", "Citywide"],
+      "kpiOrProxy": { "name": "string", "valueRange": "string", "unit": "string" } | null,
+      "confidence": "High|Medium|Low",
+      "evidenceTier": "Evidence|Modelled|Assumption|Needs validation",
+      "dependencies": ["maintenance", "governance"],
+      "included": true,
+      "userNotes": ""
+    }
+  ],
+  "downstreamSignals": {
+    "om": [
+      {
+        "id": "sig_om_001",
+        "title": "Tree survival and watering plan required",
+        "description": "What this signal implies and why it matters",
+        "whyItMatters": "1 sentence linking to impact durability/bankability",
+        "triggeredBy": ["Urban forestry", "Green corridors"],
+        "ownerCandidates": ["Parks dept", "Contractor", "Community org"],
+        "timeHorizon": "0-2y|3-7y|8-12y|ongoing",
+        "riskIfMissing": "What fails if this isn't addressed",
+        "confidence": "High|Medium|Low",
+        "included": true,
+        "userNotes": ""
+      }
+    ],
+    "businessModel": [...],
+    "mrv": [...],
+    "implementors": [...]
+  }
 }
 
 Guidelines:
 - Generate 8-10 blocks covering: Executive Summary, Context, Theory of Change, Portfolio Overview, Expected Impacts, Co-Benefits, Synergies, Assumptions, Risks & Dependencies, MRV Stub
+- Generate 8-16 coBenefits cards that are structured, scannable, and link to specific projects/locations
+- Generate downstreamSignals with 5-12 items per category (om, businessModel, mrv, implementors)
 - Use quantified ranges for KPIs (e.g., "80k-120k")
 - Assign appropriate confidence levels (High/Medium/Low) based on data availability
-- Be scientific, cautious, and actionable
+- Be scientific, cautious, and actionable - avoid exaggeration
 - Consider the prioritization weights in your emphasis
 - Disclose all assumptions transparently
+- Link co-benefits and signals to specific projects/site clusters when possible
 - Use evidence tiers appropriately:
   - "Evidence" for well-documented data
   - "Modelled" for simulation-based estimates
@@ -138,8 +184,10 @@ Transform the narrative to emphasize the requested lens while:
 - Maintaining the same block structure
 - Keeping the same block IDs
 - Updating the lens field in meta and all blocks
+- For coBenefits: reorder, slightly rewrite descriptions, change category emphasis, but keep stable IDs
+- For downstreamSignals: reorder, rewrite descriptions for lens emphasis, but keep stable IDs and don't invent new categories
 
-Return ONLY valid JSON matching the same schema as the input.`;
+Return ONLY valid JSON matching the same schema as the input. Include all coBenefits and downstreamSignals from the input, adjusted for the lens.`;
 
 const BLOCK_REGENERATE_PROMPT = `You are regenerating a single block of an NbS impact narrative.
 Maintain the same structure but improve or adjust the content based on the user's instructions.
@@ -230,7 +278,7 @@ ${p.name}:
           { role: "user", content: userPrompt },
         ],
         response_format: { type: "json_object" },
-        max_completion_tokens: 8192,
+        max_completion_tokens: 16384,
       });
 
       const content = completion.choices[0]?.message?.content;
@@ -277,6 +325,60 @@ ${p.name}:
         dependencies: block.dependencies || [],
       }));
 
+      // Helper to sanitize evidence tier
+      const sanitizeEvidenceTier = (tier: string): string => {
+        const validTiers = ["Evidence", "Modelled", "Assumption", "Needs validation"];
+        if (validTiers.includes(tier)) return tier;
+        return "Assumption";
+      };
+
+      // Process coBenefits
+      if (parsed.coBenefits && Array.isArray(parsed.coBenefits)) {
+        parsed.coBenefits = parsed.coBenefits.map((card: any, index: number) => ({
+          ...card,
+          id: card.id || `cb_${String(index + 1).padStart(3, "0")}`,
+          confidence: sanitizeConfidence(card.confidence || "Medium"),
+          evidenceTier: sanitizeEvidenceTier(card.evidenceTier || "Assumption"),
+          included: card.included !== false,
+          userNotes: card.userNotes || "",
+          whoBenefits: card.whoBenefits || [],
+          where: card.where || [],
+          dependencies: card.dependencies || [],
+        }));
+      } else {
+        parsed.coBenefits = [];
+      }
+
+      // Process downstreamSignals
+      const processSignals = (signals: any[], prefix: string) => {
+        if (!Array.isArray(signals)) return [];
+        return signals.map((signal: any, index: number) => ({
+          ...signal,
+          id: signal.id || `${prefix}_${String(index + 1).padStart(3, "0")}`,
+          confidence: sanitizeConfidence(signal.confidence || "Medium"),
+          included: signal.included !== false,
+          userNotes: signal.userNotes || "",
+          triggeredBy: signal.triggeredBy || [],
+          ownerCandidates: signal.ownerCandidates || [],
+        }));
+      };
+
+      if (parsed.downstreamSignals && typeof parsed.downstreamSignals === "object") {
+        parsed.downstreamSignals = {
+          om: processSignals(parsed.downstreamSignals.om || [], "sig_om"),
+          businessModel: processSignals(parsed.downstreamSignals.businessModel || [], "sig_bm"),
+          mrv: processSignals(parsed.downstreamSignals.mrv || [], "sig_mrv"),
+          implementors: processSignals(parsed.downstreamSignals.implementors || [], "sig_impl"),
+        };
+      } else {
+        parsed.downstreamSignals = {
+          om: [],
+          businessModel: [],
+          mrv: [],
+          implementors: [],
+        };
+      }
+
       // Validate
       const validated = narrativeResponseSchema.parse(parsed);
       res.json(validated);
@@ -313,7 +415,7 @@ ${JSON.stringify(baseNarrative, null, 2)}`;
           { role: "user", content: userPrompt },
         ],
         response_format: { type: "json_object" },
-        max_completion_tokens: 8192,
+        max_completion_tokens: 16384,
       });
 
       const content = completion.choices[0]?.message?.content;
@@ -355,6 +457,44 @@ ${JSON.stringify(baseNarrative, null, 2)}`;
           confidence: sanitizeConfidence(kpi.confidence || "Medium"),
         })),
       }));
+
+      // Helper to sanitize evidence tier
+      const sanitizeEvidenceTier = (tier: string): string => {
+        const validTiers = ["Evidence", "Modelled", "Assumption", "Needs validation"];
+        if (validTiers.includes(tier)) return tier;
+        return "Assumption";
+      };
+
+      // Process coBenefits for lens
+      if (parsed.coBenefits && Array.isArray(parsed.coBenefits)) {
+        parsed.coBenefits = parsed.coBenefits.map((card: any) => ({
+          ...card,
+          confidence: sanitizeConfidence(card.confidence || "Medium"),
+          evidenceTier: sanitizeEvidenceTier(card.evidenceTier || "Assumption"),
+          included: card.included !== false,
+          userNotes: card.userNotes || "",
+        }));
+      }
+
+      // Process downstreamSignals for lens
+      const processSignals = (signals: any[]) => {
+        if (!Array.isArray(signals)) return [];
+        return signals.map((signal: any) => ({
+          ...signal,
+          confidence: sanitizeConfidence(signal.confidence || "Medium"),
+          included: signal.included !== false,
+          userNotes: signal.userNotes || "",
+        }));
+      };
+
+      if (parsed.downstreamSignals && typeof parsed.downstreamSignals === "object") {
+        parsed.downstreamSignals = {
+          om: processSignals(parsed.downstreamSignals.om || []),
+          businessModel: processSignals(parsed.downstreamSignals.businessModel || []),
+          mrv: processSignals(parsed.downstreamSignals.mrv || []),
+          implementors: processSignals(parsed.downstreamSignals.implementors || []),
+        };
+      }
 
       const validated = narrativeResponseSchema.parse(parsed);
       res.json(validated);

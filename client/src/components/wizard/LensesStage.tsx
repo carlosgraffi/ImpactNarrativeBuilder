@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
 import { 
   ArrowLeft, 
   ArrowRight, 
@@ -18,9 +19,11 @@ import {
 } from "lucide-react";
 import { useWizardStore } from "@/lib/wizardStore";
 import { BlockCard } from "./BlockCard";
+import { CoBenefitsPanel } from "./CoBenefitsPanel";
+import { DownstreamSignalsPanel } from "./DownstreamSignalsPanel";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { LensType, NarrativeResponse, Block } from "@shared/schema";
+import type { LensType, NarrativeResponse, Block, DownstreamSignals } from "@shared/schema";
 import {
   Dialog,
   DialogContent,
@@ -82,6 +85,10 @@ export function LensesStage() {
     updateBlock,
     reorderBlocks,
     toggleBlockIncluded,
+    updateCoBenefit,
+    toggleCoBenefitIncluded,
+    updateSignal,
+    toggleSignalIncluded,
     isGenerating,
     setIsGenerating,
   } = useWizardStore();
@@ -267,7 +274,7 @@ export function LensesStage() {
               </Card>
 
               {lensNarratives[lens.id] ? (
-                <div className="space-y-4">
+                <div className="space-y-6">
                   <div className="flex items-center justify-between">
                     <Badge variant="secondary">
                       {lensNarratives[lens.id]!.blocks.filter(b => b.included).length}/{lensNarratives[lens.id]!.blocks.length} blocks
@@ -277,19 +284,43 @@ export function LensesStage() {
                     </span>
                   </div>
                   
-                  {lensNarratives[lens.id]!.blocks.map((block, index) => (
-                    <BlockCard
-                      key={block.id}
-                      block={block}
-                      index={index}
-                      totalBlocks={lensNarratives[lens.id]!.blocks.length}
-                      onUpdate={(updates) => updateBlock(block.id, updates)}
-                      onReorder={reorderBlocks}
-                      onToggleIncluded={() => toggleBlockIncluded(block.id)}
-                      onRegenerate={(prompt) => handleRegenerateBlock(block.id, prompt)}
-                      isRegenerating={regeneratingBlockId === block.id}
+                  <div className="space-y-4">
+                    {lensNarratives[lens.id]!.blocks.map((block, index) => (
+                      <BlockCard
+                        key={block.id}
+                        block={block}
+                        index={index}
+                        totalBlocks={lensNarratives[lens.id]!.blocks.length}
+                        onUpdate={(updates) => updateBlock(block.id, updates)}
+                        onReorder={reorderBlocks}
+                        onToggleIncluded={() => toggleBlockIncluded(block.id)}
+                        onRegenerate={(prompt) => handleRegenerateBlock(block.id, prompt)}
+                        isRegenerating={regeneratingBlockId === block.id}
+                      />
+                    ))}
+                  </div>
+
+                  <Separator className="my-6" />
+
+                  <CoBenefitsPanel
+                    coBenefits={lensNarratives[lens.id]!.coBenefits || []}
+                    onToggleCoBenefitIncluded={(cardId) => toggleCoBenefitIncluded(cardId)}
+                    onUpdateCoBenefitNotes={(cardId, notes) => updateCoBenefit(cardId, { userNotes: notes })}
+                  />
+
+                  <Separator className="my-6" />
+
+                  <div className="space-y-4">
+                    <h3 className="text-lg font-medium">Downstream Signals</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Signals that act as handoffs for future modules.
+                    </p>
+                    <DownstreamSignalsPanel
+                      signals={lensNarratives[lens.id]!.downstreamSignals}
+                      onToggleSignalIncluded={(category, cardId) => toggleSignalIncluded(category, cardId)}
+                      onUpdateSignalNotes={(category, cardId, notes) => updateSignal(category, cardId, { userNotes: notes })}
                     />
-                  ))}
+                  </div>
                 </div>
               ) : lens.id !== "neutral" ? (
                 <div className="flex flex-col items-center justify-center py-12 text-center">

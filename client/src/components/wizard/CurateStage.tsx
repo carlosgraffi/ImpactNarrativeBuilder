@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, ArrowRight, FileText } from "lucide-react";
+import { Separator } from "@/components/ui/separator";
+import { ArrowLeft, ArrowRight, FileText, AlertCircle } from "lucide-react";
 import { useWizardStore } from "@/lib/wizardStore";
 import { BlockCard } from "./BlockCard";
+import { CoBenefitsPanel } from "./CoBenefitsPanel";
+import { DownstreamSignalsPanel } from "./DownstreamSignalsPanel";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { Block } from "@shared/schema";
+import type { Block, DownstreamSignals } from "@shared/schema";
 
 export function CurateStage() {
   const { toast } = useToast();
@@ -16,7 +19,11 @@ export function CurateStage() {
     updateBlock, 
     reorderBlocks, 
     toggleBlockIncluded,
-    setBaseNarrative
+    setBaseNarrative,
+    updateCoBenefit,
+    toggleCoBenefitIncluded,
+    updateSignal,
+    toggleSignalIncluded,
   } = useWizardStore();
   
   const [regeneratingBlockId, setRegeneratingBlockId] = useState<string | null>(null);
@@ -112,6 +119,58 @@ export function CurateStage() {
               isRegenerating={regeneratingBlockId === block.id}
             />
           ))}
+        </div>
+
+        <Separator className="my-8" />
+
+        {(!baseNarrative.coBenefits || baseNarrative.coBenefits.length === 0) && (
+          <div className="p-4 rounded-lg bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-medium text-amber-800 dark:text-amber-200">
+                Co-benefits cards not available
+              </p>
+              <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
+                This narrative was generated before co-benefits cards were added. 
+                Go back to Generate and regenerate the narrative to add structured co-benefits.
+              </p>
+            </div>
+          </div>
+        )}
+
+        <CoBenefitsPanel
+          coBenefits={baseNarrative.coBenefits || []}
+          onToggleCoBenefitIncluded={(cardId) => toggleCoBenefitIncluded(cardId)}
+          onUpdateCoBenefitNotes={(cardId, notes) => updateCoBenefit(cardId, { userNotes: notes })}
+        />
+
+        <Separator className="my-8" />
+
+        {(!baseNarrative.downstreamSignals) && (
+          <div className="p-4 rounded-lg bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-medium text-amber-800 dark:text-amber-200">
+                Downstream signals not available
+              </p>
+              <p className="text-sm text-amber-700 dark:text-amber-300 mt-1">
+                This narrative was generated before downstream signals were added.
+                Go back to Generate and regenerate the narrative to add signals for O&M, Business Model, MRV, and Implementors.
+              </p>
+            </div>
+          </div>
+        )}
+
+        <div className="space-y-4">
+          <h3 className="text-lg font-medium">Downstream Signals</h3>
+          <p className="text-sm text-muted-foreground">
+            Signals that act as handoffs for future modules: Operations & Maintenance, Business Modeling, MRV, and Implementors.
+          </p>
+          <DownstreamSignalsPanel
+            signals={baseNarrative.downstreamSignals}
+            onToggleSignalIncluded={(category, cardId) => toggleSignalIncluded(category, cardId)}
+            onUpdateSignalNotes={(category, cardId, notes) => updateSignal(category, cardId, { userNotes: notes })}
+          />
         </div>
 
         <div className="flex justify-between pt-4">

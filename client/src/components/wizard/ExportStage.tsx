@@ -95,6 +95,94 @@ export function ExportStage() {
         lines.push(``);
       });
 
+    if (narrative.coBenefits && narrative.coBenefits.length > 0) {
+      const includedCoBenefits = narrative.coBenefits.filter(cb => cb.included);
+      if (includedCoBenefits.length > 0) {
+        lines.push(`## Co-Benefits (Card Summary)`);
+        lines.push(``);
+
+        const groupedByCategory: Record<string, typeof includedCoBenefits> = {};
+        includedCoBenefits.forEach(cb => {
+          if (!groupedByCategory[cb.category]) {
+            groupedByCategory[cb.category] = [];
+          }
+          groupedByCategory[cb.category].push(cb);
+        });
+
+        Object.entries(groupedByCategory).forEach(([category, cards]) => {
+          lines.push(`### ${category}`);
+          lines.push(``);
+          cards.forEach(card => {
+            lines.push(`- **${card.title}** (${card.confidence} confidence, ${card.evidenceTier})`);
+            lines.push(`  - ${card.description}`);
+            if (card.whoBenefits.length > 0) {
+              lines.push(`  - Who benefits: ${card.whoBenefits.join(", ")}`);
+            }
+            if (card.where.length > 0) {
+              lines.push(`  - Where: ${card.where.join(", ")}`);
+            }
+            if (card.kpiOrProxy) {
+              lines.push(`  - KPI/Proxy: ${card.kpiOrProxy.name} (${card.kpiOrProxy.valueRange} ${card.kpiOrProxy.unit})`);
+            }
+            if (card.userNotes) {
+              lines.push(`  - *Notes: ${card.userNotes}*`);
+            }
+          });
+          lines.push(``);
+        });
+
+        lines.push(`---`);
+        lines.push(``);
+      }
+    }
+
+    if (narrative.downstreamSignals) {
+      const signalCategories = [
+        { key: "om", label: "Operations & Maintenance (O&M)" },
+        { key: "businessModel", label: "Business Model / Sustainability" },
+        { key: "mrv", label: "Monitoring, Reporting, Verification (MRV)" },
+        { key: "implementors", label: "Implementors" },
+      ] as const;
+
+      const hasAnySignals = signalCategories.some(
+        cat => narrative.downstreamSignals![cat.key].filter(s => s.included).length > 0
+      );
+
+      if (hasAnySignals) {
+        lines.push(`## Downstream Signals`);
+        lines.push(``);
+        lines.push(`These signals represent handoffs to downstream modules and stakeholders.`);
+        lines.push(``);
+
+        signalCategories.forEach(({ key, label }) => {
+          const signals = narrative.downstreamSignals![key].filter(s => s.included);
+          if (signals.length > 0) {
+            lines.push(`### ${label}`);
+            lines.push(``);
+            signals.forEach(signal => {
+              lines.push(`- **${signal.title}** (${signal.timeHorizon}, ${signal.confidence} confidence)`);
+              lines.push(`  - ${signal.description}`);
+              lines.push(`  - *Why it matters: ${signal.whyItMatters}*`);
+              if (signal.triggeredBy.length > 0) {
+                lines.push(`  - Triggered by: ${signal.triggeredBy.join(", ")}`);
+              }
+              if (signal.ownerCandidates.length > 0) {
+                lines.push(`  - Potential owners: ${signal.ownerCandidates.join(", ")}`);
+              }
+              lines.push(`  - Risk if missing: ${signal.riskIfMissing}`);
+              if (signal.userNotes) {
+                lines.push(`  - *Notes: ${signal.userNotes}*`);
+              }
+            });
+            lines.push(``);
+          }
+        });
+
+        lines.push(`---`);
+        lines.push(``);
+      }
+    }
+
     return lines.join("\n");
   };
 
@@ -102,6 +190,13 @@ export function ExportStage() {
     const exportData = {
       ...narrative,
       blocks: narrative.blocks.filter(b => b.included),
+      coBenefits: narrative.coBenefits?.filter(cb => cb.included) || [],
+      downstreamSignals: narrative.downstreamSignals ? {
+        om: narrative.downstreamSignals.om.filter(s => s.included),
+        businessModel: narrative.downstreamSignals.businessModel.filter(s => s.included),
+        mrv: narrative.downstreamSignals.mrv.filter(s => s.included),
+        implementors: narrative.downstreamSignals.implementors.filter(s => s.included),
+      } : undefined,
     };
     return JSON.stringify(exportData, null, 2);
   };
@@ -183,6 +278,12 @@ export function ExportStage() {
   }
 
   const includedBlocks = currentNarrative?.blocks.filter(b => b.included) || [];
+  const includedCoBenefits = currentNarrative?.coBenefits?.filter(cb => cb.included) || [];
+  const includedSignalsCount = currentNarrative?.downstreamSignals ? 
+    currentNarrative.downstreamSignals.om.filter(s => s.included).length +
+    currentNarrative.downstreamSignals.businessModel.filter(s => s.included).length +
+    currentNarrative.downstreamSignals.mrv.filter(s => s.included).length +
+    currentNarrative.downstreamSignals.implementors.filter(s => s.included).length : 0;
 
   return (
     <div className="flex-1 overflow-y-auto p-6">
@@ -249,17 +350,25 @@ export function ExportStage() {
               </div>
             </div>
 
-            <div className="pt-2 border-t border-border">
+            <div className="pt-2 border-t border-border space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Included Blocks:</span>
                 <Badge variant="secondary">{includedBlocks.length}</Badge>
               </div>
-              <div className="mt-2 flex flex-wrap gap-1">
+              <div className="flex flex-wrap gap-1">
                 {includedBlocks.map((block) => (
                   <Badge key={block.id} variant="outline" className="text-xs">
                     {block.title}
                   </Badge>
                 ))}
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">Included Co-Benefits:</span>
+                <Badge variant="secondary">{includedCoBenefits.length}</Badge>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">Included Signals:</span>
+                <Badge variant="secondary">{includedSignalsCount}</Badge>
               </div>
             </div>
           </CardContent>
