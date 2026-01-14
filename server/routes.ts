@@ -254,6 +254,13 @@ ${p.name}:
         lens: "neutral",
       };
 
+      // Helper to sanitize KPI confidence values (GPT sometimes confuses with evidence_tier)
+      const sanitizeConfidence = (conf: string): string => {
+        const validConfidence = ["High", "Medium", "Low"];
+        if (validConfidence.includes(conf)) return conf;
+        return "Medium"; // Default fallback
+      };
+
       // Ensure all blocks have required fields
       parsed.blocks = parsed.blocks.map((block: any, index: number) => ({
         ...block,
@@ -262,7 +269,10 @@ ${p.name}:
         editable: true,
         included: true,
         order: index,
-        kpis: block.kpis || [],
+        kpis: (block.kpis || []).map((kpi: any) => ({
+          ...kpi,
+          confidence: sanitizeConfidence(kpi.confidence || "Medium"),
+        })),
         assumptions_used: block.assumptions_used || [],
         dependencies: block.dependencies || [],
       }));
@@ -326,6 +336,13 @@ ${JSON.stringify(baseNarrative, null, 2)}`;
         createdAt: new Date().toISOString(),
       };
 
+      // Helper to sanitize KPI confidence values
+      const sanitizeConfidence = (conf: string): string => {
+        const validConfidence = ["High", "Medium", "Low"];
+        if (validConfidence.includes(conf)) return conf;
+        return "Medium";
+      };
+
       // Update all blocks with lens
       parsed.blocks = parsed.blocks.map((block: any, index: number) => ({
         ...block,
@@ -333,6 +350,10 @@ ${JSON.stringify(baseNarrative, null, 2)}`;
         editable: true,
         included: block.included !== false,
         order: index,
+        kpis: (block.kpis || []).map((kpi: any) => ({
+          ...kpi,
+          confidence: sanitizeConfidence(kpi.confidence || "Medium"),
+        })),
       }));
 
       const validated = narrativeResponseSchema.parse(parsed);
@@ -388,6 +409,13 @@ ${context.otherBlocks.map((b: any) => `- ${b.title}: ${b.type}`).join("\n")}`;
         throw new Error(`Invalid JSON response: ${content.substring(0, 500)}`);
       }
 
+      // Helper to sanitize KPI confidence values
+      const sanitizeConfidence = (conf: string): string => {
+        const validConfidence = ["High", "Medium", "Low"];
+        if (validConfidence.includes(conf)) return conf;
+        return "Medium";
+      };
+
       // Preserve original block properties
       const regeneratedBlock = {
         ...block,
@@ -397,6 +425,10 @@ ${context.otherBlocks.map((b: any) => `- ${b.title}: ${b.type}`).join("\n")}`;
         lens: block.lens,
         editable: true,
         included: true,
+        kpis: (parsed.kpis || block.kpis || []).map((kpi: any) => ({
+          ...kpi,
+          confidence: sanitizeConfidence(kpi.confidence || "Medium"),
+        })),
       };
 
       const validated = blockSchema.parse(regeneratedBlock);
