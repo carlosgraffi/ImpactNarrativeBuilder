@@ -1,0 +1,143 @@
+You are building a web prototype: “NbS Project Preparation — Impact & Co-benefits Narrative Builder”.
+
+## Goal
+Create an end-to-end prototype that simulates a user arriving at the “Impact & Co-benefits” stage with prior steps completed (city selected, funder + PPF selected, high-level project plan and PLACs ingested).
+
+The prototype flow must be:
+1) Pre-filled context screen (already-selected City + Funder + PPF + Project Plan)
+2) Setup stage: user reviews a pre-defined list of NbS implementation projects and sets priorities/weights (e.g., flood reduction, heat reduction, landslide reduction, equity, cost certainty).
+3) Generate stage: on button click, call GPT via Replit’s provided API to generate a structured narrative output as BLOCKS.
+4) Curation stage: show output blocks; allow user to:
+   - edit any block directly
+   - regenerate a single block with an “adjustment prompt”
+   - reorder blocks
+   - toggle include/exclude blocks
+5) Lens stage: allow user to apply lenses (Climate, Social, Financial/Value, Institutional/Political).
+   - Selecting a lens should NOT always trigger a new GPT call.
+   - Instead, cache lens versions once generated.
+   - Only generate a lens version on first selection OR when user clicks “Regenerate lens version” and provides a lens adjustment prompt.
+6) Export: allow user to export the curated narrative as:
+   - Markdown (.md)
+   - JSON (blocks + metadata)
+   - (optional) copy-to-clipboard
+
+## MVP Constraints
+- Use mock inputs (provided below).
+- Keep UI simple and functional (React + minimal styling).
+- Store state locally (in-memory + localStorage). No database needed.
+- Every GPT response must be parsed into a strict JSON schema (defined below).
+- Include a “confidence / evidence tier” label per block and an “assumptions used” list.
+- Make the app resilient: validation errors should show a helpful message and allow retry.
+
+## Suggested Tech
+- Frontend: React (Vite) + TypeScript preferred
+- State: local component state + localStorage persistence
+- Backend: lightweight Node/Express route or serverless function (whatever Replit template supports) for GPT API calls.
+- If you must do it all client-side, keep the API key server-side and call your backend.
+
+## Data Model
+### Context (pre-filled from earlier stages)
+- CityContext
+- FunderProfile
+- ProjectPlan
+- NbSPortfolio
+- PLACReferences (just links/titles for MVP)
+
+### Output blocks schema (STRICT)
+Each GPT response must be a JSON object:
+{
+  "meta": {
+    "city": "Porto Alegre",
+    "funder": "IDB-like",
+    "ppf": "IDB Project Preparation Facility (simulated)",
+    "generationType": "base" | "lens",
+    "lens": "neutral" | "climate" | "social" | "financial" | "institutional",
+    "createdAt": "ISO_DATE",
+    "version": "v1"
+  },
+  "blocks": [
+    {
+      "id": "blk_001",
+      "title": "Executive Summary",
+      "type": "summary" | "context" | "theory_of_change" | "portfolio_overview" | "expected_impacts" | "co_benefits" | "synergies" | "assumptions" | "risks_and_dependencies" | "mrvs_stub",
+      "lens": "neutral" | "climate" | "social" | "financial" | "institutional",
+      "content_md": "markdown string",
+      "kpis": [
+        { "name": "People with reduced flood exposure", "valueRange": "80k–120k", "unit": "people", "confidence": "Medium", "notes": "proxy-based" }
+      ],
+      "assumptions_used": ["..."],
+      "evidence_tier": "Evidence" | "Modelled" | "Assumption" | "Needs validation",
+      "dependencies": ["maintenance", "cross-agency coordination"],
+      "editable": true
+    }
+  ]
+}
+
+### Lens caching
+Store:
+- base narrative (lens=neutral)
+- lens narratives keyed by lens name
+- curated edits should apply per-lens separately OR inherit from base (choose a simple approach):
+  MVP approach:
+  - Edits are stored per lens. If user edits base then switches lens, show a warning:
+    “You edited neutral narrative; lens versions won’t auto-update unless you regenerate lens.”
+
+## Prompting Strategy
+You need two GPT calls:
+1) BASE GENERATION: create the neutral narrative blocks.
+2) LENS TRANSFORM: transform a curated (or base) narrative into a lens version, outputting the same block structure but with adjusted emphasis and wording. Must not invent new KPIs.
+
+### Prompt Template 1: Base generation (neutral)
+- Input: city context, funder constraints, portfolio, weights, and project plan.
+- Output: strict JSON schema above.
+
+### Prompt Template 2: Lens transform
+- Input: selected lens, current neutral blocks (content), plus user optional adjustment instruction.
+- Output: strict JSON schema above, lens set accordingly.
+- MUST preserve KPI objects unless explicitly flagged as “Needs validation”.
+
+## UI Requirements
+- Left sidebar: Context (City, Funder, Budget, Hazards, Portfolio list)
+- Main area: 
+  - Stepper: Setup → Generate → Curate → Lenses → Export
+- Setup: sliders for weights + checklist of interventions (enable/disable)
+- Generate: button, show loading state, show last generation metadata
+- Curate:
+  - Block list with collapse/expand
+  - Edit-in-place markdown textarea
+  - Regenerate block modal: “What should change?”
+  - Reorder drag/drop (optional, can use up/down buttons)
+- Lenses:
+  - Tabs for lenses
+  - If lens not generated, show “Generate lens version” button
+  - If generated, show blocks; allow edit and regen
+- Export:
+  - Download .md (concatenate blocks in order)
+  - Download .json (entire schema)
+  - Copy to clipboard
+
+## Mock Inputs (Use these exactly)
+Create a file /data/mockInput.ts exporting this object:
+
+- City: Porto Alegre, Rio Grande do Sul, Brazil
+- Risks: Flooding (riverine + pluvial + compound), Urban Heat Islands, Landslides
+- Portfolio: 3 implementation projects with specific interventions
+- Funder: IDB-like profile and constraints
+- Budget: USD 50M total, phased
+
+(See JSON below in “MOCK_INPUT_JSON”.)
+
+## MOCK_INPUT_JSON
+<PASTE THE JSON FROM THE NEXT SECTION VERBATIM INTO /data/mockInput.ts as a TS object>
+
+## Deliverables
+- Working app with the described flow
+- Clear README with:
+  - how to run
+  - where API key goes
+  - how prompts are structured
+  - how lens caching works
+- Implement robust JSON validation:
+  - If GPT returns invalid JSON, show the raw text and allow “Try parsing again” and “Regenerate”.
+
+Proceed to implement now.
