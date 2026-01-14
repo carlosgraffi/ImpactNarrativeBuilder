@@ -90,7 +90,7 @@ export function LensesStage() {
   const [adjustmentPrompt, setAdjustmentPrompt] = useState("");
   const [regeneratingBlockId, setRegeneratingBlockId] = useState<string | null>(null);
 
-  if (!baseNarrative) {
+  if (!baseNarrative || !baseNarrative.blocks) {
     return (
       <div className="flex-1 flex items-center justify-center p-6">
         <div className="text-center space-y-4">
