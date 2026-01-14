@@ -183,6 +183,19 @@ export const useWizardStore = create<WizardState & WizardActions>()(
     }),
     {
       name: "nbs-wizard-storage",
+      version: 2,
+      migrate: (persistedState: any, version: number) => {
+        if (version < 2) {
+          return initialState;
+        }
+        return persistedState;
+      },
+      onRehydrateStorage: () => (state) => {
+        if (state?.baseNarrative && (!state.baseNarrative.meta || !state.baseNarrative.blocks)) {
+          state.baseNarrative = null;
+          state.lensNarratives = initialState.lensNarratives;
+        }
+      },
     }
   )
 );
