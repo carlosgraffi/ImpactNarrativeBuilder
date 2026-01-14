@@ -34,7 +34,7 @@ export function ExportStage() {
   const [copiedFormat, setCopiedFormat] = useState<string | null>(null);
 
   const availableLenses = Object.entries(lensNarratives)
-    .filter(([, narrative]) => narrative !== null)
+    .filter(([, narrative]) => narrative !== null && narrative.blocks && narrative.meta)
     .map(([lens]) => lens as LensType);
 
   const currentNarrative = lensNarratives[activeLens];

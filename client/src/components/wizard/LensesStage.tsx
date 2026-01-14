@@ -35,41 +35,59 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-const LENS_CONFIG: { id: LensType; label: string; icon: React.ReactNode; color: string; description: string }[] = [
+const LENS_DESCRIPTIONS: Record<LensType, { title: string; blurb: string }> = {
+  neutral: {
+    title: "Neutral Lens",
+    blurb: "Presents the impact narrative in a balanced, objective manner without emphasizing any particular perspective. All impact categories receive equal treatment, and the tone remains factual and evidence-focused. Use this as the baseline for comparison with other lenses."
+  },
+  climate: {
+    title: "Climate Lens",
+    blurb: "Emphasizes climate adaptation, mitigation, and environmental resilience throughout the narrative. Highlights how interventions reduce climate risks, enhance ecosystem services, and contribute to long-term environmental sustainability. De-emphasizes cost metrics and institutional processes in favor of environmental outcomes."
+  },
+  social: {
+    title: "Social Lens",
+    blurb: "Focuses on social equity, community benefits, and vulnerable population impacts. Foregrounds how interventions improve quality of life, address historical inequities, and engage communities in decision-making. Economic efficiency and technical details take a secondary role to human-centered outcomes."
+  },
+  financial: {
+    title: "Financial Lens",
+    blurb: "Highlights cost-benefit analysis, return on investment, and economic value creation. Emphasizes bankability, financial sustainability, and quantified economic impacts. Environmental and social narratives are framed through their contribution to economic value rather than as standalone benefits."
+  },
+  institutional: {
+    title: "Institutional Lens",
+    blurb: "Emphasizes governance structures, implementation feasibility, and policy alignment. Focuses on stakeholder coordination, regulatory compliance, and institutional capacity building. Technical performance metrics are contextualized within delivery mechanisms and organizational readiness."
+  }
+};
+
+const LENS_CONFIG: { id: LensType; label: string; icon: React.ReactNode; color: string }[] = [
   { 
     id: "neutral", 
     label: "Neutral", 
     icon: <FileText className="w-4 h-4" />, 
-    color: "text-foreground",
-    description: "Base narrative without specific emphasis"
+    color: "text-foreground"
   },
   { 
     id: "climate", 
     label: "Climate", 
     icon: <Cloud className="w-4 h-4" />, 
-    color: "text-chart-2",
-    description: "Emphasizes climate adaptation and mitigation impacts"
+    color: "text-chart-2"
   },
   { 
     id: "social", 
     label: "Social", 
     icon: <Users className="w-4 h-4" />, 
-    color: "text-chart-1",
-    description: "Focuses on social equity and community benefits"
+    color: "text-chart-1"
   },
   { 
     id: "financial", 
     label: "Financial", 
     icon: <DollarSign className="w-4 h-4" />, 
-    color: "text-chart-3",
-    description: "Highlights cost-benefit analysis and economic value"
+    color: "text-chart-3"
   },
   { 
     id: "institutional", 
     label: "Institutional", 
     icon: <Building2 className="w-4 h-4" />, 
-    color: "text-chart-4",
-    description: "Emphasizes governance and implementation feasibility"
+    color: "text-chart-4"
   },
 ];
 
@@ -113,6 +131,7 @@ export function LensesStage() {
 
   const currentNarrative = lensNarratives[activeLens];
   const currentLensConfig = LENS_CONFIG.find(l => l.id === activeLens);
+  const currentLensDescription = LENS_DESCRIPTIONS[activeLens];
 
   const handleGenerateLens = async () => {
     setIsGenerating(true);
@@ -212,131 +231,147 @@ export function LensesStage() {
                 <span className="hidden sm:inline">{lens.label}</span>
                 {lensNarratives[lens.id] && (
                   <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-xs">
-                    ✓
+                    Generated
                   </Badge>
                 )}
               </TabsTrigger>
             ))}
           </TabsList>
 
-          {LENS_CONFIG.map((lens) => (
-            <TabsContent key={lens.id} value={lens.id} className="mt-6 space-y-6">
-              <Card className="bg-muted/30">
-                <CardContent className="pt-4">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex items-start gap-3">
-                      <div className={`p-2 rounded-lg bg-background ${lens.color}`}>
-                        {lens.icon}
+          {LENS_CONFIG.map((lens) => {
+            const lensDesc = LENS_DESCRIPTIONS[lens.id];
+            const isGenerated = !!lensNarratives[lens.id];
+            
+            return (
+              <TabsContent key={lens.id} value={lens.id} className="mt-6 space-y-6">
+                <Card className="bg-muted/30">
+                  <CardContent className="pt-4">
+                    <div className="space-y-4">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex items-start gap-3">
+                          <div className={`p-2 rounded-lg bg-background ${lens.color}`}>
+                            {lens.icon}
+                          </div>
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2">
+                              <h3 className="font-medium">{lensDesc.title}</h3>
+                              <Badge 
+                                variant={isGenerated ? "secondary" : "outline"} 
+                                className="text-xs py-0"
+                              >
+                                {isGenerated ? "Generated" : "Not generated"}
+                              </Badge>
+                            </div>
+                          </div>
+                        </div>
+                        
+                        {lensNarratives[lens.id] ? (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setShowRegenDialog(true)}
+                            disabled={isGenerating}
+                            className="gap-1.5 shrink-0"
+                            data-testid={`button-regen-lens-${lens.id}`}
+                          >
+                            <RefreshCw className="w-3.5 h-3.5" />
+                            Regenerate
+                          </Button>
+                        ) : lens.id !== "neutral" ? (
+                          <Button
+                            size="sm"
+                            onClick={handleGenerateLens}
+                            disabled={isGenerating}
+                            className="gap-1.5 shrink-0"
+                            data-testid={`button-generate-lens-${lens.id}`}
+                          >
+                            {isGenerating ? (
+                              <>
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                Generating...
+                              </>
+                            ) : (
+                              <>
+                                <Sparkles className="w-3.5 h-3.5" />
+                                Generate Lens Version
+                              </>
+                            )}
+                          </Button>
+                        ) : null}
                       </div>
-                      <div>
-                        <h3 className="font-medium">{lens.label} Lens</h3>
-                        <p className="text-sm text-muted-foreground mt-0.5">
-                          {lens.description}
-                        </p>
-                      </div>
+                      
+                      <p className="text-sm text-muted-foreground leading-relaxed">
+                        {lensDesc.blurb}
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {lensNarratives[lens.id] && lensNarratives[lens.id]!.blocks && lensNarratives[lens.id]!.meta ? (
+                  <div className="space-y-6">
+                    <div className="flex items-center justify-between">
+                      <Badge variant="secondary">
+                        {lensNarratives[lens.id]!.blocks.filter(b => b.included).length}/{lensNarratives[lens.id]!.blocks.length} blocks
+                      </Badge>
+                      <span className="text-xs text-muted-foreground">
+                        Generated: {new Date(lensNarratives[lens.id]!.meta.createdAt).toLocaleString()}
+                      </span>
                     </div>
                     
-                    {lensNarratives[lens.id] ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setShowRegenDialog(true)}
-                        disabled={isGenerating}
-                        className="gap-1.5 shrink-0"
-                        data-testid={`button-regen-lens-${lens.id}`}
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" />
-                        Regenerate
-                      </Button>
-                    ) : lens.id !== "neutral" ? (
-                      <Button
-                        size="sm"
-                        onClick={handleGenerateLens}
-                        disabled={isGenerating}
-                        className="gap-1.5 shrink-0"
-                        data-testid={`button-generate-lens-${lens.id}`}
-                      >
-                        {isGenerating ? (
-                          <>
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            Generating...
-                          </>
-                        ) : (
-                          <>
-                            <Sparkles className="w-3.5 h-3.5" />
-                            Generate Lens Version
-                          </>
-                        )}
-                      </Button>
-                    ) : null}
-                  </div>
-                </CardContent>
-              </Card>
+                    <div className="space-y-4">
+                      {lensNarratives[lens.id]!.blocks.map((block, index) => (
+                        <BlockCard
+                          key={block.id}
+                          block={block}
+                          index={index}
+                          totalBlocks={lensNarratives[lens.id]!.blocks.length}
+                          onUpdate={(updates) => updateBlock(block.id, updates)}
+                          onReorder={reorderBlocks}
+                          onToggleIncluded={() => toggleBlockIncluded(block.id)}
+                          onRegenerate={(prompt) => handleRegenerateBlock(block.id, prompt)}
+                          isRegenerating={regeneratingBlockId === block.id}
+                        />
+                      ))}
+                    </div>
 
-              {lensNarratives[lens.id] ? (
-                <div className="space-y-6">
-                  <div className="flex items-center justify-between">
-                    <Badge variant="secondary">
-                      {lensNarratives[lens.id]!.blocks.filter(b => b.included).length}/{lensNarratives[lens.id]!.blocks.length} blocks
-                    </Badge>
-                    <span className="text-xs text-muted-foreground">
-                      Generated: {new Date(lensNarratives[lens.id]!.meta.createdAt).toLocaleString()}
-                    </span>
-                  </div>
-                  
-                  <div className="space-y-4">
-                    {lensNarratives[lens.id]!.blocks.map((block, index) => (
-                      <BlockCard
-                        key={block.id}
-                        block={block}
-                        index={index}
-                        totalBlocks={lensNarratives[lens.id]!.blocks.length}
-                        onUpdate={(updates) => updateBlock(block.id, updates)}
-                        onReorder={reorderBlocks}
-                        onToggleIncluded={() => toggleBlockIncluded(block.id)}
-                        onRegenerate={(prompt) => handleRegenerateBlock(block.id, prompt)}
-                        isRegenerating={regeneratingBlockId === block.id}
-                      />
-                    ))}
-                  </div>
+                    <Separator className="my-6" />
 
-                  <Separator className="my-6" />
-
-                  <CoBenefitsPanel
-                    coBenefits={lensNarratives[lens.id]!.coBenefits || []}
-                    onToggleCoBenefitIncluded={(cardId) => toggleCoBenefitIncluded(cardId)}
-                    onUpdateCoBenefitNotes={(cardId, notes) => updateCoBenefit(cardId, { userNotes: notes })}
-                  />
-
-                  <Separator className="my-6" />
-
-                  <div className="space-y-4">
-                    <h3 className="text-lg font-medium">Downstream Signals</h3>
-                    <p className="text-sm text-muted-foreground">
-                      Signals that act as handoffs for future modules.
-                    </p>
-                    <DownstreamSignalsPanel
-                      signals={lensNarratives[lens.id]!.downstreamSignals}
-                      onToggleSignalIncluded={(category, cardId) => toggleSignalIncluded(category, cardId)}
-                      onUpdateSignalNotes={(category, cardId, notes) => updateSignal(category, cardId, { userNotes: notes })}
+                    <CoBenefitsPanel
+                      coBenefits={lensNarratives[lens.id]!.coBenefits || []}
+                      onToggleCoBenefitIncluded={(cardId) => toggleCoBenefitIncluded(cardId)}
+                      onUpdateCoBenefitNotes={(cardId, notes) => updateCoBenefit(cardId, { userNotes: notes })}
                     />
+
+                    <Separator className="my-6" />
+
+                    <div className="space-y-4">
+                      <h3 className="text-lg font-medium">Downstream Signals</h3>
+                      <p className="text-sm text-muted-foreground">
+                        Signals that act as handoffs for future modules.
+                      </p>
+                      <DownstreamSignalsPanel
+                        signals={lensNarratives[lens.id]!.downstreamSignals}
+                        onToggleSignalIncluded={(category, cardId) => toggleSignalIncluded(category, cardId)}
+                        onUpdateSignalNotes={(category, cardId, notes) => updateSignal(category, cardId, { userNotes: notes })}
+                      />
+                    </div>
                   </div>
-                </div>
-              ) : lens.id !== "neutral" ? (
-                <div className="flex flex-col items-center justify-center py-12 text-center">
-                  <div className={`p-4 rounded-full bg-muted mb-4 ${lens.color}`}>
-                    {lens.icon}
+                ) : lens.id !== "neutral" ? (
+                  <div className="flex flex-col items-center justify-center py-12 text-center">
+                    <div className={`p-4 rounded-full bg-muted mb-4 ${lens.color}`}>
+                      {lens.icon}
+                    </div>
+                    <p className="text-muted-foreground">
+                      No {lens.label.toLowerCase()} lens version generated yet.
+                    </p>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Click "Generate Lens Version" to create this perspective.
+                    </p>
                   </div>
-                  <p className="text-muted-foreground">
-                    No {lens.label.toLowerCase()} lens version generated yet.
-                  </p>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    Click "Generate Lens Version" to create this perspective.
-                  </p>
-                </div>
-              ) : null}
-            </TabsContent>
-          ))}
+                ) : null}
+              </TabsContent>
+            );
+          })}
         </Tabs>
 
         <div className="flex justify-between pt-4">

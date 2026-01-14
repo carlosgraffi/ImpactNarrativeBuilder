@@ -12,7 +12,9 @@ import type { NarrativeResponse } from "@shared/schema";
 export function GenerateStage() {
   const { toast } = useToast();
   const { 
-    weights, 
+    currentWeights,
+    inheritedWeights,
+    getWeightAdjustments,
     enabledProjects, 
     setStep, 
     baseNarrative, 
@@ -27,6 +29,10 @@ export function GenerateStage() {
   const projects = MOCK_INPUT.portfolio.implementationProjects.filter(
     p => enabledProjects.includes(p.projectId)
   );
+  const adjustments = getWeightAdjustments();
+  
+  const safeCurrentWeights = currentWeights || MOCK_INPUT.portfolio.prioritizationWeightsDefault;
+  const safeInheritedWeights = inheritedWeights || MOCK_INPUT.portfolio.prioritizationWeightsDefault;
 
   const handleGenerate = async () => {
     setIsGenerating(true);
@@ -39,7 +45,8 @@ export function GenerateStage() {
         funderSelection: MOCK_INPUT.funderSelection,
         projectPlan: MOCK_INPUT.projectPlan,
         portfolio: {
-          prioritizationWeights: weights,
+          inheritedWeights: safeInheritedWeights,
+          currentWeights: safeCurrentWeights,
           implementationProjects: projects,
         },
       });
@@ -112,29 +119,64 @@ export function GenerateStage() {
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Flood Risk:</span>
-                  <span className="font-medium">{weights.floodRiskReduction}/5</span>
+                  <span className="font-medium">
+                    {safeCurrentWeights.floodRiskReduction}/5
+                    {adjustments?.floodRiskReduction?.adjusted && (
+                      <span className="text-orange-500 text-xs ml-1">*</span>
+                    )}
+                  </span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Heat:</span>
-                  <span className="font-medium">{weights.heatReduction}/5</span>
+                  <span className="font-medium">
+                    {safeCurrentWeights.heatReduction}/5
+                    {adjustments?.heatReduction?.adjusted && (
+                      <span className="text-orange-500 text-xs ml-1">*</span>
+                    )}
+                  </span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Landslide:</span>
-                  <span className="font-medium">{weights.landslideRiskReduction}/5</span>
+                  <span className="font-medium">
+                    {safeCurrentWeights.landslideRiskReduction}/5
+                    {adjustments?.landslideRiskReduction?.adjusted && (
+                      <span className="text-orange-500 text-xs ml-1">*</span>
+                    )}
+                  </span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Equity:</span>
-                  <span className="font-medium">{weights.socialEquity}/5</span>
+                  <span className="font-medium">
+                    {safeCurrentWeights.socialEquity}/5
+                    {adjustments?.socialEquity?.adjusted && (
+                      <span className="text-orange-500 text-xs ml-1">*</span>
+                    )}
+                  </span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Cost:</span>
-                  <span className="font-medium">{weights.costCertainty}/5</span>
+                  <span className="font-medium">
+                    {safeCurrentWeights.costCertainty}/5
+                    {adjustments?.costCertainty?.adjusted && (
+                      <span className="text-orange-500 text-xs ml-1">*</span>
+                    )}
+                  </span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Biodiversity:</span>
-                  <span className="font-medium">{weights.biodiversityWaterQuality}/5</span>
+                  <span className="font-medium">
+                    {safeCurrentWeights.biodiversityWaterQuality}/5
+                    {adjustments?.biodiversityWaterQuality?.adjusted && (
+                      <span className="text-orange-500 text-xs ml-1">*</span>
+                    )}
+                  </span>
                 </div>
               </div>
+              {adjustments && Object.values(adjustments).some(a => a?.adjusted) && (
+                <p className="text-xs text-orange-500 mt-1">
+                  * Adjusted from plan defaults
+                </p>
+              )}
             </div>
           </CardContent>
         </Card>

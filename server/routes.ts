@@ -44,7 +44,9 @@ const baseGenerationRequestSchema = z.object({
     placs: z.array(z.object({ title: z.string(), note: z.string() })),
   }),
   portfolio: z.object({
-    prioritizationWeights: prioritizationWeightsSchema,
+    inheritedWeights: prioritizationWeightsSchema.optional(),
+    currentWeights: prioritizationWeightsSchema,
+    prioritizationWeights: prioritizationWeightsSchema.optional(),
     implementationProjects: z.array(z.object({
       projectId: z.string(),
       name: z.string(),
@@ -88,6 +90,8 @@ const openai = new OpenAI({
 
 const BASE_GENERATION_PROMPT = `You are an expert in Nature-Based Solutions (NbS) project preparation and impact assessment. 
 Generate a comprehensive, funder-ready impact and co-benefits narrative for the given project context.
+
+IMPORTANT: The prioritization weights provided are inherited from the city's plan (PLAC / project plan). Use them to order emphasis and prioritize which impacts to highlight most prominently, but do not invent new scope or claims beyond what the interventions support. If there are adjustments noted (current differs from inherited), briefly acknowledge this in the assumptions block only if it materially affects the narrative emphasis.
 
 Your output MUST be valid JSON matching this exact schema:
 {
@@ -226,6 +230,25 @@ export async function registerRoutes(
       }
       const { cityContext, funderSelection, projectPlan, portfolio } = validationResult.data;
 
+      const weights = portfolio.currentWeights || portfolio.prioritizationWeights;
+      const inheritedWeights = portfolio.inheritedWeights;
+      
+      const weightsSection = inheritedWeights 
+        ? `Prioritization Weights (1-5 scale, inherited from city's PLAC/project plan):
+- Flood Risk Reduction: ${weights.floodRiskReduction}${inheritedWeights.floodRiskReduction !== weights.floodRiskReduction ? ` (adjusted from plan default: ${inheritedWeights.floodRiskReduction})` : ""}
+- Heat Reduction: ${weights.heatReduction}${inheritedWeights.heatReduction !== weights.heatReduction ? ` (adjusted from plan default: ${inheritedWeights.heatReduction})` : ""}
+- Landslide Risk Reduction: ${weights.landslideRiskReduction}${inheritedWeights.landslideRiskReduction !== weights.landslideRiskReduction ? ` (adjusted from plan default: ${inheritedWeights.landslideRiskReduction})` : ""}
+- Social Equity: ${weights.socialEquity}${inheritedWeights.socialEquity !== weights.socialEquity ? ` (adjusted from plan default: ${inheritedWeights.socialEquity})` : ""}
+- Cost Certainty: ${weights.costCertainty}${inheritedWeights.costCertainty !== weights.costCertainty ? ` (adjusted from plan default: ${inheritedWeights.costCertainty})` : ""}
+- Biodiversity/Water Quality: ${weights.biodiversityWaterQuality}${inheritedWeights.biodiversityWaterQuality !== weights.biodiversityWaterQuality ? ` (adjusted from plan default: ${inheritedWeights.biodiversityWaterQuality})` : ""}`
+        : `Prioritization Weights (1-5 scale):
+- Flood Risk Reduction: ${weights.floodRiskReduction}
+- Heat Reduction: ${weights.heatReduction}
+- Landslide Risk Reduction: ${weights.landslideRiskReduction}
+- Social Equity: ${weights.socialEquity}
+- Cost Certainty: ${weights.costCertainty}
+- Biodiversity/Water Quality: ${weights.biodiversityWaterQuality}`;
+
       const userPrompt = `Generate an impact narrative for:
 
 City: ${cityContext.name}, ${cityContext.region}, ${cityContext.country}
@@ -254,13 +277,7 @@ Horizon: ${projectPlan.horizonYears} years
 Phases:
 ${projectPlan.phases.map((p: any) => `- ${p.name}: ${p.intent}`).join("\n")}
 
-Prioritization Weights (1-5 scale):
-- Flood Risk Reduction: ${portfolio.prioritizationWeights.floodRiskReduction}
-- Heat Reduction: ${portfolio.prioritizationWeights.heatReduction}
-- Landslide Risk Reduction: ${portfolio.prioritizationWeights.landslideRiskReduction}
-- Social Equity: ${portfolio.prioritizationWeights.socialEquity}
-- Cost Certainty: ${portfolio.prioritizationWeights.costCertainty}
-- Biodiversity/Water Quality: ${portfolio.prioritizationWeights.biodiversityWaterQuality}
+${weightsSection}
 
 Implementation Projects:
 ${portfolio.implementationProjects.map((p: any) => `

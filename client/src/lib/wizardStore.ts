@@ -5,9 +5,16 @@ import { MOCK_INPUT } from "@/data/mockInput";
 
 type SignalCategory = keyof DownstreamSignals;
 
+interface ExtendedWizardState extends Omit<WizardState, 'weights'> {
+  inheritedWeights: PrioritizationWeights;
+  currentWeights: PrioritizationWeights;
+}
+
 interface WizardActions {
   setStep: (step: number) => void;
   setWeights: (weights: Partial<PrioritizationWeights>) => void;
+  resetWeightsToInherited: () => void;
+  getWeightAdjustments: () => Record<keyof PrioritizationWeights, { inherited: number; current: number; adjusted: boolean }>;
   toggleProject: (projectId: string) => void;
   setBaseNarrative: (narrative: NarrativeResponse) => void;
   setLensNarrative: (lens: LensType, narrative: NarrativeResponse) => void;
@@ -27,9 +34,12 @@ interface WizardActions {
   getCurrentDownstreamSignals: () => DownstreamSignals | undefined;
 }
 
-const initialState: WizardState = {
+const inheritedWeightsFromPlan = MOCK_INPUT.portfolio.prioritizationWeightsDefault;
+
+const initialState: ExtendedWizardState = {
   currentStep: 0,
-  weights: MOCK_INPUT.portfolio.prioritizationWeightsDefault,
+  inheritedWeights: inheritedWeightsFromPlan,
+  currentWeights: { ...inheritedWeightsFromPlan },
   enabledProjects: MOCK_INPUT.portfolio.implementationProjects.map(p => p.projectId),
   baseNarrative: null,
   lensNarratives: {
@@ -44,7 +54,7 @@ const initialState: WizardState = {
   error: null,
 };
 
-export const useWizardStore = create<WizardState & WizardActions>()(
+export const useWizardStore = create<ExtendedWizardState & WizardActions>()(
   persist(
     (set, get) => ({
       ...initialState,
@@ -52,8 +62,30 @@ export const useWizardStore = create<WizardState & WizardActions>()(
       setStep: (step) => set({ currentStep: step }),
 
       setWeights: (weights) => set((state) => ({
-        weights: { ...state.weights, ...weights },
+        currentWeights: { ...state.currentWeights, ...weights },
       })),
+
+      resetWeightsToInherited: () => set((state) => ({
+        currentWeights: { ...state.inheritedWeights },
+      })),
+
+      getWeightAdjustments: () => {
+        const state = get();
+        const inherited = state.inheritedWeights || inheritedWeightsFromPlan;
+        const current = state.currentWeights || inheritedWeightsFromPlan;
+        const keys = Object.keys(inherited) as (keyof PrioritizationWeights)[];
+        const adjustments: Record<keyof PrioritizationWeights, { inherited: number; current: number; adjusted: boolean }> = {} as any;
+        
+        keys.forEach(key => {
+          adjustments[key] = {
+            inherited: inherited[key],
+            current: current[key],
+            adjusted: inherited[key] !== current[key],
+          };
+        });
+        
+        return adjustments;
+      },
 
       toggleProject: (projectId) => set((state) => ({
         enabledProjects: state.enabledProjects.includes(projectId)
@@ -303,7 +335,23 @@ export const useWizardStore = create<WizardState & WizardActions>()(
 
       setError: (error) => set({ error }),
 
-      resetState: () => set(initialState),
+      resetState: () => set({
+        currentStep: 0,
+        inheritedWeights: { ...inheritedWeightsFromPlan },
+        currentWeights: { ...inheritedWeightsFromPlan },
+        enabledProjects: [...MOCK_INPUT.portfolio.implementationProjects.map(p => p.projectId)],
+        activeLens: "neutral" as LensType,
+        baseNarrative: null,
+        lensNarratives: {
+          neutral: null,
+          climate: null,
+          social: null,
+          financial: null,
+          institutional: null,
+        },
+        isGenerating: false,
+        error: null,
+      }),
 
       getCurrentBlocks: () => {
         const state = get();
@@ -337,17 +385,51 @@ export const useWizardStore = create<WizardState & WizardActions>()(
     }),
     {
       name: "nbs-wizard-storage",
-      version: 3,
+      version: 4,
       migrate: (persistedState: any, version: number) => {
-        if (version < 3) {
+        if (version < 4) {
           return initialState;
         }
-        return persistedState;
+        return {
+          ...initialState,
+          ...persistedState,
+          inheritedWeights: persistedState.inheritedWeights || inheritedWeightsFromPlan,
+          currentWeights: persistedState.currentWeights || persistedState.weights || inheritedWeightsFromPlan,
+          lensNarratives: {
+            ...initialState.lensNarratives,
+            ...(persistedState.lensNarratives || {}),
+          },
+          enabledProjects: persistedState.enabledProjects || initialState.enabledProjects,
+        };
       },
       onRehydrateStorage: () => (state) => {
-        if (state?.baseNarrative && (!state.baseNarrative.meta || !state.baseNarrative.blocks)) {
+        if (!state) return;
+        
+        if (state.baseNarrative && (!state.baseNarrative.meta || !state.baseNarrative.blocks)) {
           state.baseNarrative = null;
+        }
+        
+        if (!state.inheritedWeights) {
+          state.inheritedWeights = inheritedWeightsFromPlan;
+        }
+        if (!state.currentWeights) {
+          state.currentWeights = (state as any)?.weights || inheritedWeightsFromPlan;
+        }
+        
+        if (!state.lensNarratives) {
           state.lensNarratives = initialState.lensNarratives;
+        } else {
+          state.lensNarratives = {
+            neutral: state.lensNarratives.neutral ?? null,
+            climate: state.lensNarratives.climate ?? null,
+            social: state.lensNarratives.social ?? null,
+            financial: state.lensNarratives.financial ?? null,
+            institutional: state.lensNarratives.institutional ?? null,
+          };
+        }
+        
+        if (!state.enabledProjects) {
+          state.enabledProjects = initialState.enabledProjects;
         }
       },
     }

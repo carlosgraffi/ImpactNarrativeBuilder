@@ -3,9 +3,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ArrowRight, Droplets, Sun, Mountain, Users, Wallet, Leaf } from "lucide-react";
+import { ArrowRight, Droplets, Sun, Mountain, Users, Wallet, Leaf, RotateCcw, AlertCircle } from "lucide-react";
 import { useWizardStore } from "@/lib/wizardStore";
 import { MOCK_INPUT } from "@/data/mockInput";
+import { ContextSummary } from "./ContextSummary";
 import type { PrioritizationWeights } from "@shared/schema";
 
 const WEIGHT_CONFIG: {
@@ -23,8 +24,22 @@ const WEIGHT_CONFIG: {
 ];
 
 export function SetupStage() {
-  const { weights, setWeights, enabledProjects, toggleProject, setStep } = useWizardStore();
+  const { 
+    currentWeights, 
+    inheritedWeights,
+    setWeights, 
+    resetWeightsToInherited,
+    getWeightAdjustments,
+    enabledProjects, 
+    toggleProject, 
+    setStep 
+  } = useWizardStore();
+  
   const projects = MOCK_INPUT.portfolio.implementationProjects;
+  const adjustments = getWeightAdjustments();
+  const hasAnyAdjustments = adjustments ? Object.values(adjustments).some(a => a.adjusted) : false;
+  
+  const safeCurrentWeights = currentWeights || MOCK_INPUT.portfolio.prioritizationWeightsDefault;
 
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat("en-US", {
@@ -41,44 +56,81 @@ export function SetupStage() {
         <div>
           <h1 className="text-2xl font-semibold">Setup Configuration</h1>
           <p className="text-muted-foreground mt-1">
-            Configure prioritization weights and select implementation projects for the impact assessment.
+            Review project context, configure prioritization weights, and select implementation projects for the impact assessment.
           </p>
         </div>
 
+        <ContextSummary />
+
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">Prioritization Weights</CardTitle>
-            <CardDescription>
-              Adjust the relative importance of each factor in the impact analysis.
-            </CardDescription>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle className="text-lg">Prioritization Weights</CardTitle>
+                <CardDescription>
+                  Imported priorities from PLAC / project plan. Adjust for this analysis; deviations will be tracked.
+                </CardDescription>
+              </div>
+              {hasAnyAdjustments && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={resetWeightsToInherited}
+                  className="gap-1.5 shrink-0"
+                  data-testid="button-reset-weights"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Reset to plan defaults
+                </Button>
+              )}
+            </div>
           </CardHeader>
           <CardContent className="space-y-6">
-            {WEIGHT_CONFIG.map(({ key, label, icon, color }) => (
-              <div key={key} className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className={color}>{icon}</span>
-                    <span className="text-sm font-medium">{label}</span>
-                  </div>
-                  <Badge variant="secondary" className="min-w-[2.5rem] justify-center">
-                    {weights[key]}
-                  </Badge>
-                </div>
-                <Slider
-                  value={[weights[key]]}
-                  onValueChange={([value]) => setWeights({ [key]: value })}
-                  min={1}
-                  max={5}
-                  step={1}
-                  className="w-full"
-                  data-testid={`slider-${key}`}
-                />
-                <div className="flex justify-between text-xs text-muted-foreground">
-                  <span>Low</span>
-                  <span>High</span>
-                </div>
+            <div className="p-3 rounded-lg bg-chart-2/10 border border-chart-2/20 text-sm">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-chart-2 shrink-0 mt-0.5" />
+                <p className="text-muted-foreground">
+                  These priorities were imported from your PLAC / project plan. You can adjust them for this analysis; changes will be tracked.
+                </p>
               </div>
-            ))}
+            </div>
+
+            {WEIGHT_CONFIG.map(({ key, label, icon, color }) => {
+              const adjustment = adjustments?.[key];
+              const isAdjusted = adjustment?.adjusted ?? false;
+              
+              return (
+                <div key={key} className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className={color}>{icon}</span>
+                      <span className="text-sm font-medium">{label}</span>
+                      {isAdjusted && adjustment && (
+                        <Badge variant="outline" className="text-xs py-0 text-orange-500 border-orange-500/30">
+                          Adjusted from plan ({adjustment.inherited} → {adjustment.current})
+                        </Badge>
+                      )}
+                    </div>
+                    <Badge variant="secondary" className="min-w-[2.5rem] justify-center">
+                      {safeCurrentWeights[key]}
+                    </Badge>
+                  </div>
+                  <Slider
+                    value={[safeCurrentWeights[key]]}
+                    onValueChange={([value]) => setWeights({ [key]: value })}
+                    min={1}
+                    max={5}
+                    step={1}
+                    className="w-full"
+                    data-testid={`slider-${key}`}
+                  />
+                  <div className="flex justify-between text-xs text-muted-foreground">
+                    <span>Low</span>
+                    <span>High</span>
+                  </div>
+                </div>
+              );
+            })}
           </CardContent>
         </Card>
 
