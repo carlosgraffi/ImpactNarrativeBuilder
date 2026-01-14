@@ -116,7 +116,7 @@ export function LensesStage() {
         adjustmentPrompt: adjustmentPrompt || undefined,
       });
 
-      const data = response as NarrativeResponse;
+      const data = await response.json() as NarrativeResponse;
       setLensNarrative(activeLens, data);
       setShowRegenDialog(false);
       setAdjustmentPrompt("");
@@ -153,7 +153,7 @@ export function LensesStage() {
         },
       });
 
-      const updatedBlock = response as Block;
+      const updatedBlock = await response.json() as Block;
       updateBlock(blockId, updatedBlock);
       toast({
         title: "Block Regenerated",

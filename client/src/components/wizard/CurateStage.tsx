@@ -53,7 +53,7 @@ export function CurateStage() {
         },
       });
 
-      const updatedBlock = response as Block;
+      const updatedBlock = await response.json() as Block;
       updateBlock(blockId, updatedBlock);
       toast({
         title: "Block Regenerated",

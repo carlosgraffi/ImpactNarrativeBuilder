@@ -44,7 +44,7 @@ export function GenerateStage() {
         },
       });
 
-      const data = response as NarrativeResponse;
+      const data = await response.json() as NarrativeResponse;
       setBaseNarrative(data);
       setStep(2);
     } catch (err) {
