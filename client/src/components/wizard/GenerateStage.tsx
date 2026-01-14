@@ -171,7 +171,7 @@ export function GenerateStage() {
           </Card>
         )}
 
-        {baseNarrative && !error && (
+        {baseNarrative?.meta?.createdAt && baseNarrative?.blocks && !error && (
           <Card className="border-primary/50 bg-primary/5">
             <CardContent className="pt-6">
               <div className="flex items-start gap-3">
